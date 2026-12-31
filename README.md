@@ -1,5 +1,9 @@
 # Dz110P速度调试
 
+！！目前不支持仪表控制器1.7.11 刷了固件后会回退到1.6.3！！
+
+项目使用DeepSeek1214 网页改自<https://github.com/yangslhappy/NinebotDebug-web>
+
 > **Dz110P / Dz110P Mk2固件刷写工具**：一个跑在浏览器里的固件刷写工具，基于 Web Bluetooth，无需安装 App。
 > BLE 通信全部在本地完成，不上传任何车辆数据。
 
