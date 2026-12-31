@@ -31,6 +31,14 @@
 
 ---
 
+## 声明
+
+- 本网页是由 <https://github.com/yangslhappy/NinebotDebug-web> 修改而来的版本，感谢原网页项目的开源分享。
+- 固件请在 GitHub **Releases** 页面下载：<https://github.com/trytorat/Dz110P-SpeedDebug/releases>。
+- 如果网页刷不进去，请使用「九号调试」App 连接车辆，选择 **DIS** 刷入固件。
+
+---
+
 ## 功能
 
 | 模块 | 说明 |
@@ -160,4 +168,4 @@ firmware/              # 旧版固件文件与原固件说明（归档）
 
 ## License
 
-[MIT](LICENSE) © 2026 trytorat · 基于 NinebotDebug-web contributors 的 MIT 项目修改
+[MIT](LICENSE) © 2026 trytorat
