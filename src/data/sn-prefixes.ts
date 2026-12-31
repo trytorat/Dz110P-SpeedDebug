@@ -1,5 +1,5 @@
 /**
- * 九号支持机型的序列号前缀（Dz110P：N4DE；Dz110P Mk2：N4DI）
+ * 九号支持机型的序列号前缀（Dz110P：N4DE、N4DG；Dz110P Mk2：N4DI）
  *
  * 用途：Web Bluetooth 的 requestDevice 只支持 namePrefix / name / 服务 UUID 过滤，
  * 用这些前缀把系统选择器里的设备收窄到 Dz110P / Dz110P Mk2。
@@ -12,6 +12,7 @@ export interface SnPrefixInfo {
 
 export const SN_PREFIXES: SnPrefixInfo[] = [
   { prefix: 'N4DE', model: 'Dz110P' },
+  { prefix: 'N4DG', model: 'Dz110P' },
   { prefix: 'N4DI', model: 'Dz110P Mk2' },
 ]
 

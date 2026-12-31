@@ -16,7 +16,7 @@ export interface ModelInfo {
 }
 
 export const MODELS: ModelInfo[] = [
-  { id: 'dz110p', name: 'Dz110P / Dz110P Mk2', board: 'DIS', desc: 'N4DE / N4DI · 原厂 / 解速 v1.6.3' },
+  { id: 'dz110p', name: 'Dz110P / Dz110P Mk2', board: 'DIS', desc: 'N4DE / N4DG / N4DI · 原厂 / 解速 v1.6.3' },
 ]
 
 /** 固件 key → 车型 id */

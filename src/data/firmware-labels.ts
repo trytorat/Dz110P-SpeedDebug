@@ -15,7 +15,7 @@ export interface FirmwareLabel {
 
 export const FIRMWARE_LABELS: Record<string, FirmwareLabel> = {
   DZ110P_MK2_STOCK: { name: 'Dz110P / Dz110P Mk2 · 原厂固件 v1.6.3', kind: '原厂', note: '本站内置固件，直接加载，不经过第三方镜像' },
-  DZ110P_MK2_SPEED: { name: 'Dz110P / Dz110P Mk2 · 解速固件 v1.6.3', kind: '解速', note: '本站内置固件，适用于 Dz110P 与 Dz110P Mk2（SN 前缀 N4DE / N4DI），写入前请确认车型' },
+  DZ110P_MK2_SPEED: { name: 'Dz110P / Dz110P Mk2 · 解速固件 v1.6.3', kind: '解速', note: '本站内置固件，适用于 Dz110P 与 Dz110P Mk2（SN 前缀 N4DE / N4DG / N4DI），写入前请确认车型' },
 }
 
 export const labelOf = (key: string, fallback: string): FirmwareLabel =>

@@ -260,7 +260,7 @@ async function doLogin(): Promise<void> {
 /** 连接卡里的动态提示：按当前所处阶段告诉用户下一步做什么 */
 const connectHint = computed(() => {
   if (!state.connected) {
-    return '仪表通电后点「连接车辆」，在系统选择器里选广播名为车辆 SN 的设备（14 位，N4DE 或 N4DI 开头）。'
+    return '仪表通电后点「连接车辆」，在系统选择器里选广播名为车辆 SN 的设备（14 位，N4DE、N4DG 或 N4DI 开头）。'
   }
   if (state.authenticated) {
     return '已认证：可以刷写固件。'
@@ -350,7 +350,7 @@ const pairGuideOpen = ref(false)
 const showAllDevices = ref(localStorage.getItem('nb.showAllDevices') === '1')
 watch(showAllDevices, (v) => {
   localStorage.setItem('nb.showAllDevices', v ? '1' : '0')
-  pushLog(v ? '蓝牙过滤已关闭：将显示全部设备' : '蓝牙过滤已开启：只显示 Dz110P / Dz110P Mk2（N4DE / N4DI）设备', 'warn')
+  pushLog(v ? '蓝牙过滤已关闭：将显示全部设备' : '蓝牙过滤已开启：只显示 Dz110P / Dz110P Mk2（N4DE / N4DG / N4DI）设备', 'warn')
 })
 const captureBle = ref(false)
 watch(captureBle, (v) => {
@@ -442,7 +442,7 @@ onBeforeUnmount(() => stopScan())
           <b class="warn">固件与车型、板卡不匹配，轻则显示异常，重则仪表黑屏、整车无法上电、动力输出异常，往往需要拆机、上编程器甚至更换仪表才能恢复。</b>
         </p>
         <p>
-          本站内置的 1.6.3 原厂 / 解速固件同时适用于 Dz110P 与 Dz110P Mk2（SN 前缀 N4DE / N4DI）；写入解速固件前建议先确认原厂固件可回刷。
+          本站内置的 1.6.3 原厂 / 解速固件同时适用于 Dz110P 与 Dz110P Mk2（SN 前缀 N4DE / N4DG / N4DI）；写入解速固件前建议先确认原厂固件可回刷。
         </p>
         <p>操作前请逐项确认：<b class="warn">车辆归你所有或已获车主同意；车型、板卡、固件包三者一致；写入期间保持车辆通电，不锁车、不断电、不离开蓝牙范围、不切换页面。</b></p>
         <p class="thank">
@@ -759,7 +759,7 @@ onBeforeUnmount(() => stopScan())
       <h3>配对流程</h3>
       <ol class="guide-list">
         <li><b>准备</b>仪表通电、车辆静止撑好脚撑，手机离车 1 米内；关掉其它连着这台车的 App。</li>
-        <li><b>扫描</b>点「扫描」，在系统选择器里选广播名为 <b>车辆 SN</b> 的设备（14 位，N4DE 或 N4DI 开头）。</li>
+        <li><b>扫描</b>点「扫描」，在系统选择器里选广播名为 <b>车辆 SN</b> 的设备（14 位，N4DE、N4DG 或 N4DI 开头）。</li>
         <li><b>读身份</b>连接后自动读 0x5B，卡片里显示 SN 与车型；读不到说明选错设备或仪表没通电。</li>
         <li><b>配对</b>点「配对」，应用会连发 3 次 0x5D 再发 0x5C，此时仪表闪灯或响提示音。</li>
         <li><b>按键</b><b>60 秒内</b>按车上确认键（多为右把手功能键<b>长按 1–2 秒</b>，或仪表按键）。</li>
