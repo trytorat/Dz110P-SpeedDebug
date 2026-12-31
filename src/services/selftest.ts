@@ -69,11 +69,19 @@ export async function runSelfTest(): Promise<TestResult> {
   })
 
   // 5) SN 车型识别
-  const sn = detectModel('N4DIL2531J1285')
+  const snDz110p = detectModel('N4DEL2531J1285')
+  const snMk2 = detectModel('N4DIL2531J1285')
   lines.push({
     label: 'SN 识别',
-    ok: sn?.displayName === 'Dz110P Mk2',
-    detail: sn ? `${sn.prefix} → ${sn.displayName}` : '未命中',
+    ok:
+      snDz110p?.modelId === 'dz110p' &&
+      snDz110p.displayName === 'Dz110P' &&
+      snMk2?.modelId === 'dz110p' &&
+      snMk2.displayName === 'Dz110P Mk2',
+    detail:
+      snDz110p && snMk2
+        ? `${snDz110p.prefix} → ${snDz110p.displayName} · ${snMk2.prefix} → ${snMk2.displayName}`
+        : '未命中',
   })
 
   const at = new Date().toLocaleTimeString('zh-CN', { hour12: false })
