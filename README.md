@@ -168,7 +168,6 @@ firmware/              # 旧版固件文件与原固件说明（归档）
 - **[yangslhappy/NinebotDebug-web](https://github.com/yangslhappy/NinebotDebug-web)** —— 原网页项目：感谢原作者的开源分享，本站的界面实现、协议移植与刷写流程基于该项目精简和修改
 - **[trytorat](https://github.com/trytorat)** —— 本站的修改与维护
 - **[EVWD1337（恶世）](https://github.com/EVWD1337/NinebotDebug)** —— 上游 NinebotDebug（MIT）：本项目的 BLE 协议实现与刷写流程移植自该仓库
-- **sunce66666666 / Ninebot-BFG-Calibration** —— 上游协议移植代码的参考实现之一（MIT）
 
 ## License
 
