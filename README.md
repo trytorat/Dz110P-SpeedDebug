@@ -1,11 +1,14 @@
 # Dz110P速度调试
 
 > **Dz110P / Dz110P Mk2固件刷写工具**：一个跑在浏览器里的固件刷写工具，基于 Web Bluetooth，无需安装 App。
-> 只保留 Dz110P Mk2 一个车型和「原厂 / 解速」两份内置固件；BLE 通信全部在本地完成，不上传任何车辆数据。
+> BLE 通信全部在本地完成，不上传任何车辆数据。
 
 <p>
   <a href="https://dz110p.surge.sh">
     <img alt="在线使用" src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BD%BF%E7%94%A8-dz110p.surge.sh-2ee08a?style=for-the-badge">
+  </a>
+  <a href="https://github.com/trytorat/Dz110P-SpeedDebug/releases/tag/v1.6.3">
+    <img alt="release" src="https://img.shields.io/badge/release-v1.6.3-2ee08a?style=flat-square">
   </a>
   <img alt="version" src="https://img.shields.io/badge/version-1.6.3-2ee08a?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square">
@@ -13,31 +16,18 @@
   <img alt="typescript" src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square">
 </p>
 
-### 在线使用：<https://dz110p.surge.sh>
+- **在线使用：** <https://dz110p.surge.sh>
+- **源码仓库：** <https://github.com/trytorat/Dz110P-SpeedDebug>
+- **固件发布：** <https://github.com/trytorat/Dz110P-SpeedDebug/releases/tag/v1.6.3>
+- **感谢原网页项目：** <https://github.com/yangslhappy/NinebotDebug-web>
+- **我的 GitHub：** <https://github.com/trytorat>
 
 - 安卓 Chrome / 桌面 Chrome、Edge 直接打开
 - iOS 需支持 Web Bluetooth 的浏览器（推荐 **Bluefy**），页面内已有引导与 App Store 链接
 
-源码仓库：<https://github.com/trytorat/Dz110P-SpeedDebug>
-
-- 感谢原网页项目：<https://github.com/yangslhappy/NinebotDebug-web>
-- 我的 GitHub：<https://github.com/trytorat>
-
 <p align="center">
   <img src="docs/screenshot-firmware.png" width="420" alt="Dz110P Mk2 固件方案">
 </p>
-
----
-
-## 这个版本改了什么
-
-本仓库在原网页项目 [yangslhappy/NinebotDebug-web](https://github.com/yangslhappy/NinebotDebug-web)（MIT）的基础上做了精简和修改：
-
-- **站点更名为「Dz110P速度调试」**：页头副标题改为「Dz110P / Dz110P Mk2固件刷写工具」，网页标题、PWA 名称、启动日志和文档同步更新。
-- **只保留 Dz110P Mk2**（SN 前缀 `N4DI`）：其他车型页签、固件条目、SN 前缀和 GitHub 下载镜像全部删除。
-- **固件随站点内置**：`public/firmware/` 里放了两份固件（原厂 / 解速），只从本站同源路径加载，写入前做大小和 SHA-256 校验。
-- **删除电池容量、灯条颜色、调试台**：对应界面、按钮、确认弹窗、处理逻辑、协议方法、样式与旧截图均已移除，只留下固件刷写需要的功能。
-- **更新致谢**：关于页、首次风险提示和 README 均标注原网页项目与本站维护者。
 
 ---
 
@@ -47,7 +37,8 @@
 |---|---|
 | **连接车辆** | 扫描 / 系统选择器，默认只显示 Dz110P Mk2（`N4DI`）SN 前缀的设备；支持直连上次设备 |
 | **认证与配对** | Encryption2 认证；首次用「临时配对」在车上按确认键，密钥存本机浏览器，之后免按键 |
-| **固件方案** | 仅 Dz110P Mk2：原厂固件 / 解速固件，SHA-256 校验；DIS 板卡；刷写含进度和中断提示 |
+| **固件方案** | Dz110P Mk2 原厂固件 v1.6.3 / 解速固件 v1.6.3，内置在网站中，加载后校验 SHA-256；DIS 板卡 |
+| **刷写** | 二次确认 + 10 秒倒计时，显示实时进度与中断提示 |
 | **日志** | 分级着色、自动跟随滚动、一键清空；可选抓取原始 BLE 收发（排查配对用） |
 | **其他** | 深浅双主题（跟随系统）、PWA 可添加到桌面、协议自检、风险提示闸门 |
 
@@ -60,18 +51,22 @@
 | 车型 | 九号 Dz110P Mk2 |
 | SN 前缀 | `N4DI`（非 Mk2 的 `N4DE` 不在支持范围） |
 | 板卡 | DIS |
-| 内置固件 | 原厂固件、解速固件 |
+| 当前固件版本 | **v1.6.3** |
 
-内置在 `public/firmware/`，构建时原样复制到 `dist/firmware/`：
+### GitHub Releases 下载（v1.6.3）
 
-| 固件 | 显示名 | 大小 | SHA-256 |
+| 固件文件 | 说明 | 大小 | SHA-256 |
 |---|---|---|---|
-| `Dz110P_Mk2_1.6.3_Original.bin` | Dz110P Mk2 · 原厂固件 v1.6.3 | 196,616 字节 | `8845ef40f016408ba3e140c18acafbba9207c373a7acbdf8e18c5b6473c773f5` |
-| `Dz110P_Mk2_1.6.3_Speed.bin` | Dz110P Mk2 · 解速固件 v1.6.3 | 157,616 字节 | `85c8eae6489ac711ea7064a865c719cb6536b1be15875b91b47a4b840ad04920` |
+| [`Dz110P_Mk2_1.6.3_Original.bin`](https://github.com/trytorat/Dz110P-SpeedDebug/releases/download/v1.6.3/Dz110P_Mk2_1.6.3_Original.bin) | 原厂固件 v1.6.3 | 196,616 字节 | `8845ef40f016408ba3e140c18acafbba9207c373a7acbdf8e18c5b6473c773f5` |
+| [`Dz110P_Mk2_1.6.3_Speed.bin`](https://github.com/trytorat/Dz110P-SpeedDebug/releases/download/v1.6.3/Dz110P_Mk2_1.6.3_Speed.bin) | 解速固件 v1.6.3 | 157,616 字节 | `85c8eae6489ac711ea7064a865c719cb6536b1be15875b91b47a4b840ad04920` |
 
-> 固件与车型不匹配可能导致仪表黑屏、车辆无法上电，写入前请确认车辆确为 Dz110P Mk2，并先了解如何用原厂固件回刷。
->
-> GitHub Release 下载（v1.6.3）：<https://github.com/trytorat/Dz110P-SpeedDebug/releases/tag/v1.6.3>
+### 仓库中的位置
+
+- `public/firmware/`：网站**当前使用**的内置固件（1.6.3），构建时原样复制到 `dist/firmware/`，由网页从同源路径加载并校验大小和 SHA-256。
+- `firmware/`：原固件仓库的说明文档与旧版固件文件，归档保留。
+- GitHub Releases：发布 v1.6.3 的两个固件包，推荐直接从这里下载，链接见上表。
+
+> 固件与车型不匹配可能导致仪表黑屏、车辆无法上电，写入前请确认车辆确为 Dz110P Mk2，并先了解如何用原厂固件回刷。刷固件有风险，后果由使用者自行承担。
 
 ---
 
@@ -83,7 +78,7 @@
 ③ 连接后自动读身份（0x5B），显示 SN 与车型
 ④ 首次使用：点「临时配对认证」→ 仪表闪灯 / 响提示 → 60 秒内按车上确认键
    以后重连：直接点「用已保存密钥认证」，免按键
-⑤ 认证通过后选择「原厂固件」或「解速固件」→ 点刷写 → 阅读风险提示并确认
+⑤ 认证通过后选择「原厂固件 v1.6.3」或「解速固件 v1.6.3」→ 点刷写 → 阅读风险提示并确认
 ```
 
 配对细节与排障见页面内「配对步骤说明」。刷写全程请保持车辆通电，不要锁车、断电、锁屏、退出页面或离开蓝牙范围。
@@ -128,6 +123,9 @@ public/
 ├─ manifest.webmanifest
 ├─ icons/
 └─ diag.html           # 纯静态环境自检页，排查加载/蓝牙问题
+docs/
+└─ screenshot-firmware.png
+firmware/              # 旧版固件文件与原固件说明（归档）
 ```
 
 ---
