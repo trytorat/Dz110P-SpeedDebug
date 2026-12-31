@@ -1,19 +1,165 @@
-实车验证可用(猎户座1代 Dz110P 仪表控制器1.6.3 彩屏仪表5.9.8 中控5.12.5)
+# Dz110P速度调试
 
-网站dz110p.surge.sh 未经过实车验证！！！ 
+> **Dz110P / Dz110P Mk2固件刷写工具**：一个跑在浏览器里的固件刷写工具，基于 Web Bluetooth，无需安装 App。
+> 只保留 Dz110P Mk2 一个车型和「原厂 / 解速」两份内置固件；BLE 通信全部在本地完成，不上传任何车辆数据。
 
-车用九号调试连接https://github.com/EVWD1337/NinebotDebug
-1) 连接车辆 保证蓝牙以及定位权限开启
-2) 点左下角固件->本地文件->选择DIS 在手机文件夹里找到你的Dz110P_Mk2_Speed.bin文件
-3) 确认
+<p>
+  <a href="https://dz110p.surge.sh">
+    <img alt="在线使用" src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BD%BF%E7%94%A8-dz110p.surge.sh-2ee08a?style=for-the-badge">
+  </a>
+  <img alt="version" src="https://img.shields.io/badge/version-1.6.3-2ee08a?style=flat-square">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square">
+  <img alt="vue" src="https://img.shields.io/badge/Vue-3-42b883?style=flat-square">
+  <img alt="typescript" src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square">
+</p>
 
-本固件由个人开发者出于技术交流与学习目的制作并免费提供，与九号公司（Ninebot）及其关联公司、授权经销商无任何关联，未获得其授权、认可或背书。本固件中涉及的商标、品牌名称仅用于说明兼容性，其所有权归各自权利人所有。
-如有侵权 请联系我删除
-本工具仅供个人学习、研究与封闭场地测试；
-电自法定车速 25 km/h，请勿解除限速上路。
-刷固件有风险，后果由使用者自行承担。
-仅提供固件包以及教程 错刷仪表固件导致黑屏变砖不要找我
+### 在线使用：<https://dz110p.surge.sh>
 
-最新版仪表控制器固件1.7.11实车未测试 应该通用
+- 安卓 Chrome / 桌面 Chrome、Edge 直接打开
+- iOS 需支持 Web Bluetooth 的浏览器（推荐 **Bluefy**），页面内已有引导与 App Store 链接
 
-有问题或者不会的报issue
+源码仓库：<https://github.com/trytorat/Dz110P-SpeedDebug>
+
+- 感谢原网页项目：<https://github.com/yangslhappy/NinebotDebug-web>
+- 我的 GitHub：<https://github.com/trytorat>
+
+<p align="center">
+  <img src="docs/screenshot-firmware.png" width="420" alt="Dz110P Mk2 固件方案">
+</p>
+
+---
+
+## 这个版本改了什么
+
+本仓库在原网页项目 [yangslhappy/NinebotDebug-web](https://github.com/yangslhappy/NinebotDebug-web)（MIT）的基础上做了精简和修改：
+
+- **站点更名为「Dz110P速度调试」**：页头副标题改为「Dz110P / Dz110P Mk2固件刷写工具」，网页标题、PWA 名称、启动日志和文档同步更新。
+- **只保留 Dz110P Mk2**（SN 前缀 `N4DI`）：其他车型页签、固件条目、SN 前缀和 GitHub 下载镜像全部删除。
+- **固件随站点内置**：`public/firmware/` 里放了两份固件（原厂 / 解速），只从本站同源路径加载，写入前做大小和 SHA-256 校验。
+- **删除电池容量、灯条颜色、调试台**：对应界面、按钮、确认弹窗、处理逻辑、协议方法、样式与旧截图均已移除，只留下固件刷写需要的功能。
+- **更新致谢**：关于页、首次风险提示和 README 均标注原网页项目与本站维护者。
+
+---
+
+## 功能
+
+| 模块 | 说明 |
+|---|---|
+| **连接车辆** | 扫描 / 系统选择器，默认只显示 Dz110P Mk2（`N4DI`）SN 前缀的设备；支持直连上次设备 |
+| **认证与配对** | Encryption2 认证；首次用「临时配对」在车上按确认键，密钥存本机浏览器，之后免按键 |
+| **固件方案** | 仅 Dz110P Mk2：原厂固件 / 解速固件，SHA-256 校验；DIS 板卡；刷写含进度和中断提示 |
+| **日志** | 分级着色、自动跟随滚动、一键清空；可选抓取原始 BLE 收发（排查配对用） |
+| **其他** | 深浅双主题（跟随系统）、PWA 可添加到桌面、协议自检、风险提示闸门 |
+
+---
+
+## 支持的车型与固件
+
+| 项目 | 内容 |
+|---|---|
+| 车型 | 九号 Dz110P Mk2 |
+| SN 前缀 | `N4DI`（非 Mk2 的 `N4DE` 不在支持范围） |
+| 板卡 | DIS |
+| 内置固件 | 原厂固件、解速固件 |
+
+内置在 `public/firmware/`，构建时原样复制到 `dist/firmware/`：
+
+| 固件 | 显示名 | 大小 | SHA-256 |
+|---|---|---|---|
+| `Dz110P_Mk2_1.6.3_Original.bin` | Dz110P Mk2 · 原厂固件 v1.6.3 | 196,616 字节 | `8845ef40f016408ba3e140c18acafbba9207c373a7acbdf8e18c5b6473c773f5` |
+| `Dz110P_Mk2_1.6.3_Speed.bin` | Dz110P Mk2 · 解速固件 v1.6.3 | 157,616 字节 | `85c8eae6489ac711ea7064a865c719cb6536b1be15875b91b47a4b840ad04920` |
+
+> 固件与车型不匹配可能导致仪表黑屏、车辆无法上电，写入前请确认车辆确为 Dz110P Mk2，并先了解如何用原厂固件回刷。
+>
+> GitHub Release 下载（v1.6.3）：<https://github.com/trytorat/Dz110P-SpeedDebug/releases/tag/v1.6.3>
+
+---
+
+## 使用流程
+
+```
+① 仪表通电（车辆静止、撑好脚撑）
+② 点「连接车辆」→ 系统选择器里选广播名 = 车辆 SN 的设备（N4DI 开头，14 位）
+③ 连接后自动读身份（0x5B），显示 SN 与车型
+④ 首次使用：点「临时配对认证」→ 仪表闪灯 / 响提示 → 60 秒内按车上确认键
+   以后重连：直接点「用已保存密钥认证」，免按键
+⑤ 认证通过后选择「原厂固件」或「解速固件」→ 点刷写 → 阅读风险提示并确认
+```
+
+配对细节与排障见页面内「配对步骤说明」。刷写全程请保持车辆通电，不要锁车、断电、锁屏、退出页面或离开蓝牙范围。
+
+---
+
+## 本地开发
+
+```powershell
+# 环境：Node 20+ / pnpm 8+
+pnpm install
+pnpm dev        # https://localhost:5173（自签证书，手机可访问）
+pnpm test       # 11 项单元测试（协议 + 移植版一致性）
+pnpm build      # vue-tsc 类型检查 + 打包到 dist/
+pnpm preview    # 预览构建产物 https://localhost:4173
+```
+
+> **为什么 dev 是 HTTPS**：Web Bluetooth 要求安全上下文。手机通过局域网 IP 访问时只有 HTTPS 才算安全上下文；自签证书首次需在浏览器点「高级 → 继续前往」。
+
+---
+
+## 项目结构
+
+```
+src/
+├─ protocol/
+│  ├─ vendor/          # 上游 BLE 协议的逐字节移植（client / encryption2 / crypto / constants / bytes）
+│  ├─ frame.ts         # 帧构造与切帧（链路长度 = LEN + 13）
+│  ├─ encryption2.ts   # Encryption2 认证
+│  ├─ constants.ts     # UUID / 模块号 / 命令码
+│  └─ types.ts
+├─ composables/        # useClient（状态映射）、useTheme、usePwa、useToast
+├─ data/               # 车型、SN 前缀、固件清单与中文名（仅 Dz110P Mk2）
+├─ services/           # 固件同源加载与 SHA-256 校验、本地存储、协议自检
+├─ components/         # RiskDialog（通用二次确认弹窗）
+├─ pages/MainPage.vue  # 单页：连接 → 固件 → 日志 → 关于
+├─ styles/             # base.css（主题令牌）+ sections.css（分区组件）
+└─ core/               # AES-128 / SHA-1 / SHA-256 / 字节工具
+public/
+├─ firmware/           # Dz110P_Mk2_1.6.3_Original.bin / Dz110P_Mk2_1.6.3_Speed.bin
+├─ sw.js               # Service Worker（Bluefy 等 WebView 自动跳过）
+├─ manifest.webmanifest
+├─ icons/
+└─ diag.html           # 纯静态环境自检页，排查加载/蓝牙问题
+```
+
+---
+
+## 协议要点（读代码前先看这段）
+
+- **帧格式**：`5A A5 | LEN | DST | SRC | CMD | INDEX | DATA…`
+  - 明文长度 = `LEN + 7`，**链路长度 = `LEN + 13`**（含 4 字节 MAC + 2 字节计数器）
+  - 这一条写错会导致「车能连上但读不到身份」，是本项目踩过的最大坑
+- **Encryption2**
+  - 初始 mask = `AES128(SHA1(广播名前 16 字节 ‖ APK_CONSTANT)[:16], APK_CONSTANT)`
+  - 会话密钥 = `SHA1(password16 ‖ authParam16)[:16]`，CTR 模式 + 4 字节 MAC
+  - 广播名就是密钥来源：**选错设备必然认证失败**
+- **时序**：无应答写后需 8ms 间隔；写入必须串行；收到帧后要同步本地 counter
+
+---
+
+## 免责声明
+
+- 本工具会通过 BLE **写入固件**，属于对车辆的实质性修改。
+- 写错车型、板卡或固件，可能导致仪表黑屏、整车无法上电，需拆机或编程器恢复。
+- 刷写期间请保持车辆通电，不要退出页面、关闭浏览器或离开蓝牙范围。
+- 本项目按 **MIT** 许可分发，作者不对固件、车辆、数据或任何人身与财产损失负责。继续使用即表示你自愿承担全部风险。
+- 请仅对自己的车辆操作。
+
+## 鸣谢
+
+- **[yangslhappy/NinebotDebug-web](https://github.com/yangslhappy/NinebotDebug-web)** —— 原网页项目：感谢原作者的开源分享，本站的界面实现、协议移植与刷写流程基于该项目精简和修改
+- **[trytorat](https://github.com/trytorat)** —— 本站的修改与维护
+- **[EVWD1337（恶世）](https://github.com/EVWD1337/NinebotDebug)** —— 上游 NinebotDebug（MIT）：本项目的 BLE 协议实现与刷写流程移植自该仓库
+- **sunce66666666 / Ninebot-BFG-Calibration** —— 上游协议移植代码的参考实现之一（MIT）
+
+## License
+
+[MIT](LICENSE) © 2026 trytorat · 基于 NinebotDebug-web contributors 的 MIT 项目修改

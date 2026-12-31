@@ -1,0 +1,776 @@
+/* =========================================================================
+   分区专用样式：风险提示 / 车型筛选 / 已选固件 / 日志 / 关于
+   ========================================================================= */
+
+/* ---------------- 风险提示 ---------------- */
+.risk-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 6, 9, 0.92);
+  backdrop-filter: blur(6px);
+  overflow: auto;
+}
+.risk {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  margin: auto;
+}
+.risk h2 {
+  margin: 0 0 14px;
+  font-size: 20px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.risk h2::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--danger));
+}
+.risk-body p {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+.risk-body b {
+  color: var(--text);
+}
+/* 需要单独标红时，把该句包成 <b class="warn">…</b> 即可 */
+.risk-body b.warn {
+  color: var(--danger);
+  font-weight: 700;
+}
+.risk-ask {
+  margin-top: 14px !important;
+  color: var(--dim) !important;
+}
+.risk-phrase {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px !important;
+  color: var(--text) !important;
+  letter-spacing: 0.4px;
+}
+.risk .input {
+  margin-top: 12px;
+}
+
+/* ---------------- 车型筛选 ---------------- */
+.chips {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 0 8px;
+  margin: 0 -2px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip-btn {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 46px;
+  padding: 7px 16px;
+  font: inherit;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.chip-btn .chip-name {
+  font-size: 13px;
+  font-weight: 620;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+.chip-btn .chip-desc {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.chip-btn.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.chip-btn.on .chip-name {
+  color: var(--on-accent);
+}
+.chip-btn.on .chip-desc {
+  color: rgba(4, 23, 14, 0.66);
+}
+.chip-btn.on {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+/* ---------------- 已选固件 ---------------- */
+.picked {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 0;
+}
+.picked-hd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.picked-hd .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+.picked-hd .dot.ok {
+  background: var(--ok);
+}
+.picked-name {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.picked-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.switch-row span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.switch-row input {
+  flex: none;
+}
+
+/* ---------------- 关于 ---------------- */
+.opt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 0;
+}
+.opt-k {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.opt-row > .seg,
+.opt-row > .btn {
+  margin-left: auto;
+}
+
+.test-box {
+  margin: 8px 0 10px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.test-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.test-line .ok.pass {
+  color: var(--ok);
+}
+.test-line .ok.fail {
+  color: var(--danger);
+}
+.test-line .k {
+  flex: none;
+  min-width: 96px;
+}
+.test-line .v {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 10.5px;
+  color: var(--dim);
+}
+.test-result {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.test-result.pass {
+  color: var(--ok);
+}
+.test-result.fail {
+  color: var(--danger);
+}
+
+/* ---------------- v0.6：步骤条 / 设备卡 / 认证行 ---------------- */
+.topbar.center {
+  justify-content: center;
+  position: relative;
+  padding: 6px 2px 10px;
+}
+.topbar.center h1 {
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+.topbar.center .icon-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  margin-left: 0;
+  width: 36px;
+  height: 36px;
+}
+
+.notice {
+  padding: 12px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.notice b {
+  color: var(--warn);
+}
+.notice p {
+  margin: 6px 0 0;
+}
+
+/* 步骤条 */
+.steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--dim);
+  transition: color 0.2s;
+}
+.step .num {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--dim);
+}
+.step.on {
+  color: var(--text);
+}
+.step.on .num {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.step.done .num {
+  background: var(--ok);
+  color: var(--on-accent);
+}
+
+/* 设备卡 */
+.device-card {
+  padding: 16px 14px 14px;
+}
+.device-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.device-top .ver {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.device-name {
+  margin-top: 12px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  line-height: 1.2;
+}
+.device-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.big-btn {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 16px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--on-accent);
+  background: var(--ok);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.08s, opacity 0.15s;
+}
+.big-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.big-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.link-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: center;
+}
+.link-btn:active {
+  color: var(--text-2);
+}
+
+/* 认证步骤行 */
+.step-row {
+  display: flex;
+  gap: 11px;
+  padding: 9px 0;
+}
+.step-row .bullet {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--dim);
+}
+.step-row .bullet.done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.step-row .txt {
+  min-width: 0;
+}
+.step-row .name {
+  font-size: 13.5px;
+  color: var(--text);
+}
+.step-row .sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+/* 可点操作行 */
+.action-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 11px 30px 11px 0;
+  position: relative;
+  background: none;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  color: var(--text);
+}
+.action-row .t {
+  font-size: 14px;
+  font-weight: 560;
+}
+.action-row .d {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.action-row .arrow {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  color: var(--dim);
+}
+.action-row:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.foot-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.foot-links .link-btn {
+  width: auto;
+  margin: 0;
+  text-align: left;
+}
+
+/* SHA 徽标 */
+.badge-ok {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+/* 风险勾选 */
+.risk-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.risk-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ok);
+}
+
+
+/* 固件类型标签 */
+.kind-tag {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  color: var(--dim);
+  background: var(--surface-3);
+}
+.kind-tag.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.kind-tag.err {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* iOS 提示里的商店链接 */
+.store-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.store-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 560;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+}
+.store-link.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: transparent;
+}
+.store-link:active {
+  transform: scale(0.98);
+}
+
+/* 配对流程说明 */
+.modal.guide {
+  max-height: 86vh;
+  overflow: auto;
+}
+.guide-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+.guide-list li {
+  margin: 6px 0;
+}
+.guide-list b {
+  color: var(--text);
+}
+.guide-warn {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.guide-warn > b {
+  color: var(--warn);
+}
+.guide-warn ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.guide-warn li {
+  margin: 3px 0;
+}
+.guide-warn code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+/* 风险提示按钮：退出 : 确认 = 1 : 3，撑满整行 */
+.risk-actions {
+  display: grid;
+  grid-template-columns: 1fr 3fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.risk-actions .btn {
+  width: 100%;
+}
+
+/* 刷写中的警示小字 */
+.flash-warn {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* 鸣谢行 */
+.risk-body .thank {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-2);
+  font-size: 12px;
+  color: var(--dim);
+}
+.risk-body .thank a,
+.opt-row ~ p a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.opt-row > .store-link {
+  margin-left: auto;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+/* ===== 视觉增强：让界面更清晰、按钮更亮 ===== */
+
+/* 车型 / 固件胶囊：未选中更沉，选中用亮薄荷 + 光晕 */
+.chip-btn {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  color: var(--text-2);
+}
+.chip-btn.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  border-color: transparent;
+}
+
+/* 列表选中行：薄荷色描边 + 淡底，比灰底更清楚 */
+.item.on {
+  background: var(--accent-soft);
+  border: 0;
+}
+.item.on .name {
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* 已选固件块：加一层淡薄荷底，突出"这一步已确定" */
+.picked {
+  /* 均匀淡绿底，避免下半部分透明 */
+  background: linear-gradient(0deg, var(--accent-soft), var(--accent-soft)), var(--surface-2);
+}
+.picked-hd .dot.ok {
+}
+
+/* 进度条：亮薄荷 + 光晕 */
+.progress {
+  background: var(--track);
+}
+.progress .bar {
+  background: linear-gradient(90deg, #24c97a 0%, var(--accent) 100%);
+}
+
+/* 分段控件选中：更亮的浮起感 */
+.seg button.on {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* 日志框：更深的底，字体对比更强 */
+.logbox {
+  background: var(--log-bg);
+  border-color: var(--line);
+}
+.logline {
+  font-size: 11.5px;
+}
+.logline.ok {
+  color: var(--ok);
+}
+
+/* 状态胶囊：亮一点的文字 */
+.chip {
+  font-weight: 560;
+}
+.chip.ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.chip.warn {
+  color: var(--warn);
+}
+
+/* 关于页跳转按钮 */
+.store-link {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.store-link.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 步骤圆点 / 徽标呼吸感 */
+.step.on .num,
+.step-row .bullet.done {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 关于页里的纯文字链接（不是按钮） */
+.opt-link {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--line-2);
+}
+.opt-link:active {
+  color: var(--accent);
+}
+
+/* 车型胶囊：选中态保持亮绿无边框（覆盖后置规则） */
+.chips .chip-btn.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+/* 已选固件块：黄色底，和绿色选中态区分开 */
+.picked {
+  background: linear-gradient(0deg, rgba(242, 193, 78, 0.16), rgba(242, 193, 78, 0.16)),
+    var(--surface-2);
+}
+.picked-hd {
+  color: var(--warn);
+}
+.picked-hd .dot.warn {
+  background: var(--warn);
+}
+.picked-name {
+  color: var(--text);
+}
+
+/* 刷写按钮：加高、字号放大一档 */
+.btn.tall {
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 14px;
+}

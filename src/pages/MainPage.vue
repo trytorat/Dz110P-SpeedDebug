@@ -1,0 +1,816 @@
+<script setup lang="ts">
+/**
+ * Dz110P速度调试 · 单页（v1.6.3）
+ * 布局：连接与认证 → 固件方案 → 日志 → 关于（只保留 Dz110P Mk2 固件刷写）
+ */
+
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useClient } from '../composables/useClient'
+import { useToast } from '../composables/useToast'
+import { useTheme, type ThemeMode } from '../composables/useTheme'
+import { usePwa } from '../composables/usePwa'
+import { fromHex } from '../core/bytes'
+import { UUID_SERVICE_NINEBOT, UUID_SERVICE_NORDIC } from '../protocol/vendor/constants'
+import { ASSETS, type FirmwareAsset } from '../data/assets'
+import { labelOf } from '../data/firmware-labels'
+import { MODELS, boardOfModel, modelById, modelIdOf } from '../data/models'
+import { detectModel, modelLabel } from '../data/sn-models'
+import { SN_PREFIX_LABEL, looksLikeNinebot, snFilters } from '../data/sn-prefixes'
+import { loadFirmware } from '../services/firmware'
+import { loadSecrets } from '../services/storage'
+import { runSelfTest, type TestResult } from '../services/selftest'
+import RiskDialog from '../components/RiskDialog.vue'
+
+const VERSION = '1.6.3'
+const RISK_PHRASE = '我已阅读以上内容并同意继续使用'
+
+const { state, client, pair, disconnect, pushLog, clearLogs } = useClient()
+const { toasts, pushToast } = useToast()
+const { mode: themeMode, resolved: themeResolved, setMode, toggle: toggleTheme } = useTheme()
+usePwa() // 仅用于注册 Service Worker
+
+/* ------------------------------------------------------------ 环境检测 */
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const hasBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator
+const isBluefy = /Bluefy/i.test(navigator.userAgent)
+const showIOSNotice = isIOS && !hasBluetooth && !isBluefy
+
+/* ------------------------------------------------------------ 风险提示 */
+const riskAccepted = ref(false)
+const riskBlocked = ref(false)
+const riskChecked = ref(false)
+
+function acceptRisk(): void {
+  if (!riskChecked.value) return
+  riskAccepted.value = true
+  pushLog('已确认风险提示', 'warn')
+}
+
+/* ------------------------------------------------------------ 连接 */
+interface FoundDevice {
+  id: string
+  name: string
+  rssi: number
+  device: BluetoothDevice
+}
+
+const devices = ref<FoundDevice[]>([])
+const deviceMap = new Map<string, BluetoothDevice>()
+const scanning = ref(false)
+const busy = ref(false)
+const lastDeviceId = ref(localStorage.getItem('nb.lastDeviceId') ?? '')
+const lastDeviceName = ref(localStorage.getItem('nb.lastDeviceName') ?? '')
+let scanStop: (() => void) | null = null
+
+const scanSupported = computed(() => hasBluetooth && 'requestLEScan' in (navigator.bluetooth ?? {}))
+
+const modelName = computed(() => {
+  const serial = state.identity?.serial
+  if (!serial) return '未识别'
+  return modelLabel(detectModel(serial))
+})
+
+const statusText = computed(() => {
+  if (busy.value) return '通讯中'
+  if (scanning.value) return '扫描中'
+  if (state.authenticated) return '已认证'
+  if (state.connected) return '已连接'
+  return '蓝牙就绪'
+})
+const statusKind = computed(() => (state.authenticated ? 'ok' : state.connected ? 'warn' : 'plain'))
+
+async function startScan(): Promise<void> {
+  if (!hasBluetooth) return pushToast('当前浏览器不支持 Web Bluetooth', 'warn', 5000)
+  if (scanning.value) return
+  devices.value = []
+  deviceMap.clear()
+  scanning.value = true
+  pushLog('开始扫描附近的蓝牙设备…')
+
+  if (!scanSupported.value) {
+    scanning.value = false
+    await doPicker()
+    return
+  }
+
+  try {
+    const scan = await (navigator.bluetooth as any).requestLEScan({
+      acceptAllAdvertisements: true,
+      keepRepeatedDevices: false,
+    })
+    scanStop = () => scan.stop()
+    scan.addEventListener('advertisementreceived', (event: any) => {
+      const device: BluetoothDevice = event.device
+      if (deviceMap.has(device.id)) return
+      // 默认只保留像九号序列号的广播名，避免列表里全是无关设备
+      if (!showAllDevices.value && !looksLikeNinebot(device.name)) return
+      deviceMap.set(device.id, device)
+      devices.value.push({
+        id: device.id,
+        name: device.name || '(无广播名)',
+        rssi: event.rssi ?? -127,
+        device,
+      })
+      pushLog(`发现 ${device.name || device.id} · ${event.rssi} dBm`)
+    })
+    window.setTimeout(stopScan, 10_000)
+  } catch (error) {
+    scanning.value = false
+    pushToast(`扫描失败：${(error as Error).message}`, 'error', 5000)
+  }
+}
+
+function stopScan(): void {
+  if (scanStop) {
+    try {
+      scanStop()
+    } catch {
+      /* ignore */
+    }
+    scanStop = null
+  }
+  if (scanning.value) {
+    scanning.value = false
+    pushLog(`扫描结束，共 ${devices.value.length} 个设备`)
+  }
+}
+
+async function doPicker(): Promise<void> {
+  busy.value = true
+  try {
+    // 默认按序列号前缀过滤；用户可在「关于」里放开关闭
+    const options = showAllDevices.value
+      ? { acceptAllDevices: true, optionalServices: [UUID_SERVICE_NORDIC, UUID_SERVICE_NINEBOT] }
+      : { filters: snFilters(), optionalServices: [UUID_SERVICE_NORDIC, UUID_SERVICE_NINEBOT] }
+    pushLog(
+      showAllDevices.value
+        ? '打开系统选择器（显示全部设备）…'
+        : `打开系统选择器（只显示前缀 ${SN_PREFIX_LABEL}）…`,
+    )
+    await client.pickDevice(options)
+    await afterConnect()
+  } catch (error) {
+    pushToast(`连接失败：${(error as Error).message}`, 'error', 5000)
+  } finally {
+    busy.value = false
+  }
+}
+
+/** 直连上次设备：需要浏览器支持 getDevices()（Chrome 支持） */
+async function reconnectLast(): Promise<void> {
+  const bt = navigator.bluetooth as any
+  if (!bt?.getDevices) return pushToast('当前浏览器不支持「直连上次设备」，请扫描', 'warn', 4000)
+  busy.value = true
+  try {
+    const list: BluetoothDevice[] = await bt.getDevices()
+    const target = list.find((d) => d.id === lastDeviceId.value) ?? list[0]
+    if (!target) {
+      pushToast('没有已授权的设备，请先扫描一次', 'warn', 4000)
+      return
+    }
+    pushLog(`直连 ${target.name || target.id}…`)
+    await client.connectDevice(target, target.name || lastDeviceName.value)
+    await afterConnect()
+  } catch (error) {
+    pushToast(`直连失败：${(error as Error).message}`, 'error', 5000)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function connectTo(found: FoundDevice): Promise<void> {
+  stopScan()
+  const name = found.name === '(无广播名)' ? '' : found.name
+  busy.value = true
+  try {
+    pushLog(`正在连接 ${name || found.id}…`)
+    await client.connectDevice(found.device, name)
+    rememberDevice(found.device)
+    await afterConnect()
+  } catch (error) {
+    pushToast(`连接失败：${(error as Error).message}`, 'error', 5000)
+  } finally {
+    busy.value = false
+  }
+}
+
+function rememberDevice(device: BluetoothDevice): void {
+  lastDeviceId.value = device.id
+  lastDeviceName.value = device.name ?? ''
+  localStorage.setItem('nb.lastDeviceId', device.id)
+  localStorage.setItem('nb.lastDeviceName', device.name ?? '')
+}
+
+async function afterConnect(): Promise<void> {
+  const identity = state.identity
+  if (!identity) return
+  const match = detectModel(identity.serial)
+  if (match?.modelId) {
+    modelFilter.value = match.modelId
+    selectedKey.value = firmware.find((f) => f.modelId === match.modelId)?.key ?? selectedKey.value
+    pushLog(`识别车型：${match.displayName}（SN 前缀 ${match.prefix}）`, 'ok')
+  }
+  const secretHex = loadSecrets()[identity.serial]
+  if (identity.savedKey && secretHex) {
+    pushLog('使用本机保存的密钥登录…')
+    try {
+      await client.login(fromHex(secretHex))
+      pushToast('已认证', 'ok')
+    } catch (error) {
+      pushLog(`登录失败：${(error as Error).message}`, 'warn')
+    }
+  } else {
+    pushToast('已连接，请点「临时配对」在车上按确认键', 'info', 4000)
+  }
+}
+
+async function doPair(): Promise<void> {
+  busy.value = true
+  try {
+    pushToast('请在车辆按键上确认配对（60 秒）', 'info', 5000)
+    await pair()
+    pushToast('配对成功', 'ok')
+  } catch (error) {
+    pushToast(`配对失败：${(error as Error).message}`, 'error', 6000)
+  } finally {
+    busy.value = false
+  }
+}
+
+function doDisconnect(): void {
+  disconnect()
+  pushLog('已主动断开车辆', 'warn')
+}
+
+async function doLogin(): Promise<void> {
+  const serial = state.identity?.serial
+  const hex = serial ? loadSecrets()[serial] : undefined
+  if (!hex) return pushToast('本机没有这台车的密钥，请先配对', 'warn', 4000)
+  busy.value = true
+  try {
+    await client.login(fromHex(hex))
+    pushToast('认证成功', 'ok')
+  } catch (error) {
+    pushToast(`认证失败：${(error as Error).message}`, 'error', 5000)
+  } finally {
+    busy.value = false
+  }
+}
+
+/** 连接卡里的动态提示：按当前所处阶段告诉用户下一步做什么 */
+const connectHint = computed(() => {
+  if (!state.connected) {
+    return '仪表通电后点「连接车辆」，在系统选择器里选广播名为车辆 SN 的设备（14 位，如 N4DI********）。'
+  }
+  if (state.authenticated) {
+    return '已认证：可以刷写固件。'
+  }
+  if (hasSavedKey.value) {
+    return '这台车本机已有密钥 → 点「用已保存密钥认证」即可，不必按键。'
+  }
+  return '首次连接：点「临时配对认证」→ 仪表闪灯或响提示 → 60 秒内按车上确认键。'
+})
+
+const hasSavedKey = computed(() => {
+  const serial = state.identity?.serial
+  return !!(serial && loadSecrets()[serial])
+})
+
+/* ------------------------------------------------------------ 固件 */
+const firmware = Object.entries(ASSETS).map(([key, asset]) => ({
+  key,
+  asset: asset as FirmwareAsset,
+  label: labelOf(key, (asset as FirmwareAsset).label),
+  modelId: modelIdOf(key),
+}))
+
+const DEFAULT_MODEL_ID = 'dz110p-mk2'
+const modelFilter = ref<string>(DEFAULT_MODEL_ID)
+const selectedKey = ref<string>(firmware.find((f) => f.modelId === DEFAULT_MODEL_ID)?.key ?? '')
+const flashBusy = ref(false)
+const flashPercent = ref(0)
+const flashStage = ref('')
+
+const visibleFirmware = computed(() =>
+  modelFilter.value === 'all' ? firmware : firmware.filter((f) => f.modelId === modelFilter.value),
+)
+const selected = computed(() => firmware.find((f) => f.key === selectedKey.value) ?? null)
+const selectedModel = computed(() =>
+  selected.value ? modelById(selected.value.modelId) : modelById(modelFilter.value),
+)
+
+function pickModel(id: string): void {
+  modelFilter.value = id
+  selectedKey.value = firmware.find((f) => f.modelId === id)?.key ?? ''
+  flashStage.value = ''
+  flashPercent.value = 0
+}
+
+function startFlash(): void {
+  if (!selected.value) return pushToast('先选择固件', 'warn')
+  if (!state.authenticated) return pushToast('先连接并认证', 'warn')
+  flashConfirmOpen.value = true
+}
+
+async function doFlash(): Promise<void> {
+  if (!selected.value) return
+  flashConfirmOpen.value = false
+  flashBusy.value = true
+  flashPercent.value = 0
+  flashStage.value = '准备中…'
+  const board = boardOfModel(selected.value.modelId)
+  try {
+    const bytes = await loadFirmware(selected.value.asset, {
+      log: (m) => pushLog(m),
+      onDetail: (m) => {
+        flashStage.value = m
+      },
+    })
+    await client.flash(board, bytes, {
+      onStage: (s: string) => {
+        flashStage.value = s
+        pushLog(`[ota] ${s}`)
+      },
+      onProgress: (p: number) => {
+        flashPercent.value = p
+      },
+    })
+    pushToast('刷写完成', 'ok', 5000)
+  } catch (error) {
+    pushToast(`刷写失败：${(error as Error).message}`, 'error', 7000)
+  } finally {
+    flashBusy.value = false
+  }
+}
+
+/* ------------------------------------------------------------ 弹窗 / 开关状态 */
+const flashConfirmOpen = ref(false)
+const pairGuideOpen = ref(false)
+/** 是否显示全部 BLE 设备（默认按序列号前缀过滤） */
+const showAllDevices = ref(localStorage.getItem('nb.showAllDevices') === '1')
+watch(showAllDevices, (v) => {
+  localStorage.setItem('nb.showAllDevices', v ? '1' : '0')
+  pushLog(v ? '蓝牙过滤已关闭：将显示全部设备' : '蓝牙过滤已开启：只显示 Dz110P Mk2（N4DI）设备', 'warn')
+})
+const captureBle = ref(false)
+watch(captureBle, (v) => {
+  client.setCapture(v)
+  pushLog(v ? '已开启原始 BLE 抓包' : '已关闭原始 BLE 抓包', v ? 'warn' : 'info')
+})
+
+/* ------------------------------------------------------------ 日志自动滚动 */
+const logBox = ref<HTMLElement | null>(null)
+/** 只有当用户本来就在底部时才自动跟随，向上翻看时不打断 */
+const stickToBottom = ref(true)
+
+function onLogScroll(): void {
+  const el = logBox.value
+  if (!el) return
+  stickToBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+}
+
+watch(
+  () => state.logs.length,
+  () => {
+    if (!stickToBottom.value) return
+    nextTick(() => {
+      const el = logBox.value
+      if (el) el.scrollTop = el.scrollHeight
+    })
+  },
+  { flush: 'post' },
+)
+
+function scrollLogToBottom(): void {
+  stickToBottom.value = true
+  const el = logBox.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
+/* ------------------------------------------------------------ 风险确认条目 */
+const flashWarnings = computed(() => [
+  `本次目标：${selectedModel.value?.name ?? '未选择车型'} · ${selected.value?.label.name ?? '未选择固件'}`,
+  '写错车型或固件包，可能导致仪表黑屏、车辆无法启动、动力异常，甚至需要拆机或编程器恢复。',
+  '刷写全程保持车辆上电：不要锁车、不要断电、不要锁屏、不要离开蓝牙范围。',
+  '刷写途中不要退出页面 / 关闭浏览器 / 离开蓝牙范围，否则可能刷写失败导致仪表无法开机。',
+  '进度走完前不要操作车辆；结束后蓝牙自动断开属正常现象，等待仪表重启即可。',
+  '建议先确认原厂固件可回刷，再写入解速固件。',
+])
+
+/* ------------------------------------------------------------ 关于 */
+const test = ref<TestResult | null>(null)
+const testing = ref(false)
+const disclaimerOpen = ref(false)
+
+async function doSelfTest(): Promise<void> {
+  testing.value = true
+  try {
+    test.value = await runSelfTest()
+    pushLog(test.value.ok ? '[SELFTEST] PASS' : '[SELFTEST] FAIL', test.value.ok ? 'ok' : 'error')
+  } finally {
+    testing.value = false
+  }
+}
+
+const themeOptions: Array<{ key: ThemeMode; label: string }> = [
+  { key: 'light', label: '浅色' },
+  { key: 'dark', label: '深色' },
+  { key: 'system', label: '系统' },
+]
+
+// 仅开发环境：把确认弹窗开关挂到 window，便于自动化测试逐个截图
+if (import.meta.env.DEV) {
+  ;(window as unknown as Record<string, unknown>).__nbDebug = {
+    flashConfirmOpen,
+  }
+}
+
+onBeforeUnmount(() => stopScan())
+</script>
+
+<template>
+  <!-- 风险提示（勾选确认，不用打字） -->
+  <div v-if="!riskAccepted" class="risk-mask">
+    <div class="risk">
+      <h2>风险提示</h2>
+      <div class="risk-body">
+        <p><b>本项目为免费分享。</b>协议与思路来自公开的恶世大佬源码及上游 MIT 项目；<b class="warn">禁止任何形式的倒卖、代充或收费引流，发现即公开并拉黑。</b></p>
+        <p>
+          本页面通过 BLE 向九号 Dz110P Mk2 车辆写入 <b>DIS 仪表固件</b>，属于实质性修改，而非只读查询。
+        </p>
+        <p>
+          <b class="warn">固件与车型、板卡不匹配，轻则显示异常，重则仪表黑屏、整车无法上电、动力输出异常，往往需要拆机、上编程器甚至更换仪表才能恢复。</b>
+        </p>
+        <p>
+          本站只保留 Dz110P Mk2 的原厂 / 解速两份固件，其他车型固件已移除；写入解速固件前建议先确认原厂固件可回刷。
+        </p>
+        <p>操作前请逐项确认：<b class="warn">车辆归你所有或已获车主同意；车型、板卡、固件包三者一致；写入期间保持车辆通电，不锁车、不断电、不离开蓝牙范围、不切换页面。</b></p>
+        <p class="thank">
+          特别感谢原网页项目
+          <a href="https://github.com/yangslhappy/NinebotDebug-web" target="_blank" rel="noreferrer"
+            >yangslhappy/NinebotDebug-web</a
+          >；本站修改与维护：<a href="https://github.com/trytorat" target="_blank" rel="noreferrer">trytorat</a>。
+          同时鸣谢
+          <a href="https://github.com/EVWD1337/NinebotDebug" target="_blank" rel="noreferrer"
+            >EVWD1337 / NinebotDebug</a
+          >（作者：恶世，MIT）：BLE 协议实现与刷写流程来自该仓库。
+        </p>
+        <p><b class="warn">本移植按 MIT 许可分发，作者不对固件损坏、车辆故障、数据丢失或任何人身与财产损失负责。勾选继续即表示你已知悉并自愿承担全部后果。</b></p>
+      </div>
+      <label class="risk-check">
+        <input v-model="riskChecked" type="checkbox" />
+        <span>{{ RISK_PHRASE }}</span>
+      </label>
+      <div class="risk-actions">
+        <button class="btn" @click="riskBlocked = true">退出</button>
+        <button class="btn danger" :disabled="!riskChecked" @click="acceptRisk">确认并进入</button>
+      </div>
+    </div>
+  </div>
+
+  <div v-else-if="riskBlocked" class="page">
+    <div class="card" style="text-align: center; padding: 30px 16px">
+      <h2 style="margin: 0 0 8px">已退出</h2>
+      <p class="muted">你选择了不继续使用本工具，关闭页面即可。</p>
+      <button class="btn" style="margin-top: 16px" @click="riskBlocked = false">重新查看风险提示</button>
+    </div>
+  </div>
+
+  <div v-else class="page">
+    <header class="topbar">
+      <div class="titles">
+        <h1>Dz110P速度调试</h1>
+        <div class="sub">Dz110P / Dz110P Mk2固件刷写工具 · v{{ VERSION }}</div>
+      </div>
+      <button class="icon-btn" :aria-label="themeResolved === 'dark' ? '浅色' : '深色'" @click="toggleTheme">
+        <svg v-if="themeResolved === 'dark'" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" /></svg>
+      </button>
+    </header>
+
+    <div v-if="showIOSNotice" class="notice">
+      <b>Safari 不支持 Web Bluetooth</b>
+      <p>
+        iOS 上的 Safari 与 Chrome 都是 WebKit 内核，均不提供该接口。想在本页使用蓝牙，
+        请先安装支持 Web Bluetooth 的浏览器，再用它打开本页。
+      </p>
+      <div class="store-links">
+        <a
+          class="store-link primary"
+          href="https://apps.apple.com/cn/app/id1492822055"
+          target="_blank"
+          rel="noreferrer"
+        >
+          前往 App Store 下载 Bluefy
+        </a>
+        <a
+          class="store-link"
+          href="https://apps.apple.com/app/id1193531073"
+          target="_blank"
+          rel="noreferrer"
+        >
+          WebBLE（海外区）
+        </a>
+      </div>
+    </div>
+
+    <!-- 连接车辆 -->
+    <section class="card">
+      <div class="sec-hd">
+        <h2>连接车辆</h2>
+        <span class="right"><span class="chip" :class="statusKind">{{ statusText }}</span></span>
+      </div>
+
+      <div class="stat">
+        <span class="k">蓝牙</span>
+        <span class="v">{{ state.connected ? '已连接' : '就绪' }}</span>
+      </div>
+      <div class="stat">
+        <span class="k">车型</span>
+        <span class="v">{{ modelName }}</span>
+      </div>
+      <div class="stat">
+        <span class="k">SN</span>
+        <span class="v mono">{{ state.identity?.serial || '------' }}</span>
+      </div>
+
+      <!-- 与参考实现一致的四步操作 -->
+      <div class="row two" style="margin-top: 12px">
+        <button class="btn" :disabled="scanning || busy" @click="startScan">
+          {{ scanning ? '扫描中…' : state.connected ? '重新连接' : '连接车辆' }}
+        </button>
+        <button
+          class="btn"
+          :disabled="!state.connected || state.authenticated || busy"
+          @click="doPair"
+        >
+          临时配对认证
+        </button>
+        <button class="btn primary" :disabled="!state.connected || busy" @click="doLogin">
+          用已保存密钥认证
+        </button>
+        <button class="btn" :disabled="!state.connected" @click="doDisconnect">断开连接</button>
+      </div>
+
+      <p class="muted conn-hint">{{ connectHint }}</p>
+
+      <div class="foot-links">
+        <button class="link-btn" @click="pairGuideOpen = true">配对步骤说明</button>
+        <button class="link-btn" @click="reconnectLast">直连上次设备</button>
+      </div>
+
+      <div v-if="devices.length" class="list" style="margin-top: 4px">
+        <div v-for="d in devices" :key="d.id" class="item" @click="connectTo(d)">
+          <div class="txt">
+            <div class="name">{{ d.name }}</div>
+            <div class="sub mono">{{ d.id }}</div>
+          </div>
+          <span class="meta">{{ d.rssi }} dBm</span>
+        </div>
+      </div>
+
+      <p v-if="!hasSavedKey && state.connected && !state.authenticated" class="muted" style="margin: 8px 0 0">
+        首次连接需要「配对」：点配对后在车上按确认键，之后可用本机密钥免按键认证。
+      </p>
+    </section>
+
+    <!-- 固件方案 -->
+    <section class="card">
+      <div class="sec-hd">
+        <h2>固件方案</h2>
+        <span class="right muted">{{ selectedModel?.board === 'TFT' ? '仅 TFT' : '仅 DIS' }}</span>
+      </div>
+
+      <div class="chips">
+        <button
+          v-for="m in MODELS"
+          :key="m.id"
+          class="chip-btn"
+          :class="{ on: modelFilter === m.id }"
+          @click="pickModel(m.id)"
+        >
+          <span class="chip-name">{{ m.name }}</span>
+          <span class="chip-desc">{{ m.desc }}</span>
+        </button>
+      </div>
+
+      <div class="list">
+        <div
+          v-for="f in visibleFirmware"
+          :key="f.key"
+          class="item"
+          :class="{ on: selectedKey === f.key }"
+          @click="selectedKey = f.key"
+        >
+          <div class="txt">
+            <div class="name">{{ f.label.name }}</div>
+          </div>
+          <span
+            class="kind-tag"
+            :class="f.label.kind === '解速' || f.label.kind === '解锁' ? 'warn' : f.label.kind === '救砖' ? 'err' : ''"
+          >
+            {{ f.label.kind }}
+          </span>
+        </div>
+      </div>
+
+      <p v-if="selected?.label.note" class="muted" style="margin: 8px 0 0">⚠ {{ selected.label.note }}</p>
+
+      <div class="picked">
+        <div class="picked-hd">
+          <span class="dot" :class="selected ? 'warn' : ''"></span>
+          <span>已选固件</span>
+          <span class="chip plain" style="margin-left: auto">{{ selectedModel?.name ?? '未选择' }}</span>
+        </div>
+        <div class="picked-name">{{ selected ? selected.label.name : '请先在上方选择固件' }}</div>
+      </div>
+
+      <div v-if="flashStage" class="progress"><div class="bar" :style="{ width: flashPercent + '%' }" /></div>
+      <p v-if="flashStage" class="muted" style="margin: 0 0 4px">{{ flashStage }} · {{ flashPercent }}%</p>
+
+      <p v-if="flashBusy" class="flash-warn">
+        刷写过程中请务必保持车辆连接，不要退出本页面、关闭浏览器或让手机离开蓝牙范围，
+        否则可能刷写失败，导致仪表无法开机。
+      </p>
+
+      <button
+        class="btn danger block tall"
+        style="margin-top: 10px"
+        :disabled="!state.authenticated || flashBusy || !selected"
+        @click="startFlash"
+      >
+        {{ flashBusy ? '刷写中…' : `刷写 ${selected ? selected.label.name : '固件'}` }}
+      </button>
+      <p class="muted" style="margin: 8px 0 0">可浏览所有固件，完成车辆认证后才能写入。</p>
+    </section>
+
+    <!-- 日志 -->
+    <section class="card">
+      <div class="sec-hd">
+        <h2>日志</h2>
+        <div class="right">
+          <button class="btn sm ghost" @click="scrollLogToBottom">最新</button>
+          <button class="btn sm ghost" @click="clearLogs">清空</button>
+        </div>
+      </div>
+      <label class="switch-row" style="margin-bottom: 8px">
+        <span>抓取原始 BLE 收发（排查配对用）</span>
+        <input v-model="captureBle" type="checkbox" />
+      </label>
+      <div ref="logBox" class="logbox" @scroll.passive="onLogScroll">
+        <div v-for="l in state.logs" :key="l.id" class="logline" :class="l.level">
+          <span class="t">{{ l.time }}</span>{{ l.text }}
+        </div>
+      </div>
+    </section>
+
+    <!-- 关于 -->
+    <section class="card">
+      <div class="sec-hd">
+        <h2>关于</h2>
+        <span class="right muted">{{ VERSION }}</span>
+      </div>
+
+      <div class="opt-row">
+        <span class="opt-k">外观</span>
+        <div class="seg">
+          <button v-for="t in themeOptions" :key="t.key" :class="{ on: themeMode === t.key }" @click="setMode(t.key)">
+            {{ t.label }}
+          </button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-k">协议自检</span>
+        <button class="btn sm" :disabled="testing" @click="doSelfTest">{{ testing ? '测试中…' : '运行' }}</button>
+      </div>
+      <div v-if="test" class="test-box">
+        <div v-for="l in test.lines" :key="l.label" class="test-line">
+          <span class="ok" :class="l.ok ? 'pass' : 'fail'">{{ l.ok ? '✓' : '✗' }}</span>
+          <span class="k">{{ l.label }}</span>
+          <span class="v mono">{{ l.detail }}</span>
+        </div>
+        <div class="test-result" :class="test.ok ? 'pass' : 'fail'">
+          {{ test.ok ? '自检通过 · 可以继续' : '存在失败项，请勿写入' }}
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-k">显示全部蓝牙设备</span>
+        <input v-model="showAllDevices" type="checkbox" />
+      </div>
+      <p class="muted" style="margin: 0 0 8px">
+        默认只显示 Dz110P Mk2 序列号前缀的设备（{{ SN_PREFIX_LABEL }}）。找不到你的车、
+        或车名被改过时，再打开这个开关，系统选择器就会列出附近全部 BLE 设备。
+      </p>
+
+      <div class="opt-row">
+        <span class="opt-k">感谢原网页项目</span>
+        <a
+          class="opt-link"
+          href="https://github.com/yangslhappy/NinebotDebug-web"
+          target="_blank"
+          rel="noreferrer"
+          >yangslhappy/NinebotDebug-web</a
+        >
+      </div>
+      <p class="muted" style="margin: 0 0 8px">
+        本站是在原网页项目
+        <a href="https://github.com/yangslhappy/NinebotDebug-web" target="_blank" rel="noreferrer"
+          >NinebotDebug-web</a
+        >
+        的基础上精简、修改而来，感谢原作者的开源分享。
+      </p>
+
+      <div class="opt-row">
+        <span class="opt-k">我的 GitHub</span>
+        <a class="opt-link" href="https://github.com/trytorat" target="_blank" rel="noreferrer">trytorat</a>
+      </div>
+      <p class="muted" style="margin: 0 0 8px">
+        本站的修改与维护：<a href="https://github.com/trytorat" target="_blank" rel="noreferrer">trytorat</a>。
+        觉得好用欢迎给个 <b>Star ⭐</b>。
+      </p>
+
+      <p class="muted" style="margin: 0 0 8px">
+        鸣谢 EVWD1337（恶世）大佬开源
+        <a href="https://github.com/EVWD1337/NinebotDebug" target="_blank" rel="noreferrer"
+          >NinebotDebug</a
+        >（MIT）：本项目的 BLE 协议实现与刷写流程来自该仓库。
+      </p>
+
+      <div class="opt-row">
+        <span class="opt-k">免责声明</span>
+        <button class="btn sm" @click="disclaimerOpen = true">查看</button>
+      </div>
+
+      <p class="muted" style="margin: 12px 0 0">
+        基于上游 Android 2.7.1 的 Web 移植（协议层 TypeScript 重写）。固件写入有风险，请确认车型与包匹配。
+      </p>
+      <p class="muted" style="margin: 6px 0 0">
+        本项目按 MIT 许可移植，不对固件、车辆、数据或人身损害承担责任。继续即表示你自愿承担全部风险。
+      </p>
+    </section>
+  </div>
+
+  <!-- 配对步骤说明 -->
+  <div v-if="pairGuideOpen" class="modal-mask" @click.self="pairGuideOpen = false">
+    <div class="modal guide">
+      <h3>配对流程</h3>
+      <ol class="guide-list">
+        <li><b>准备</b>仪表通电、车辆静止撑好脚撑，手机离车 1 米内；关掉其它连着这台车的 App。</li>
+        <li><b>扫描</b>点「扫描」，在系统选择器里选广播名为 <b>车辆 SN</b> 的设备（14 位，如 N4DI********）。</li>
+        <li><b>读身份</b>连接后自动读 0x5B，卡片里显示 SN 与车型；读不到说明选错设备或仪表没通电。</li>
+        <li><b>配对</b>点「配对」，应用会连发 3 次 0x5D 再发 0x5C，此时仪表闪灯或响提示音。</li>
+        <li><b>按键</b><b>60 秒内</b>按车上确认键（多为右把手功能键<b>长按 1–2 秒</b>，或仪表按键）。</li>
+        <li><b>认证</b>成功后自动完成 Encryption2 认证，日志出现「认证通过」，密钥存进本机。</li>
+        <li><b>以后</b>同一台车再连，直接点「认证」即可免按键，不必重复配对。</li>
+      </ol>
+
+      <div class="guide-warn">
+        <b>按了键没反应？</b>
+        <ul>
+          <li>仪表已保存过密钥：先「认证」，认证失败再考虑覆盖配对</li>
+          <li>车端没进配对模式：仪表菜单里先进入蓝牙配对，或钥匙重新上电</li>
+          <li>距离远 / 有干扰：靠近仪表，别隔着金属或车身</li>
+          <li>广播名不是 SN：名字参与密钥派生，选错设备必然配对失败</li>
+          <li>日志一直重发 <code>0x5C 重发 #n</code>：车端收到了但没人确认，检查按键位置</li>
+        </ul>
+      </div>
+
+      <div class="row btns" style="margin-top: 12px">
+        <button class="btn block" @click="pairGuideOpen = false">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刷写确认 -->
+  <RiskDialog
+    :open="flashConfirmOpen"
+    title="确认刷写固件"
+    :items="flashWarnings"
+    :countdown="10"
+    check-text="我已确认车型与固件匹配，并知晓刷写途中不可断电、锁车或断开蓝牙"
+    confirm-text="开始刷写"
+    danger
+    @cancel="flashConfirmOpen = false"
+    @confirm="doFlash"
+  />
+
+  <!-- 免责声明 -->
+  <div v-if="disclaimerOpen" class="modal-mask" @click.self="disclaimerOpen = false">
+    <div class="modal">
+      <h3>免责声明</h3>
+      <p>本工具按 MIT 许可移植自上游公开项目，仅用于设备调试与学习研究。</p>
+      <p>固件写入属对车辆的修改操作，存在不可逆风险。</p>
+      <p>作者不对固件、车辆、数据或人身损害承担责任；继续即表示你自愿承担全部风险。</p>
+      <div class="row btns" style="margin-top: 12px">
+        <button class="btn block" @click="disclaimerOpen = false">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts">
+    <div v-for="t in toasts" :key="t.id" class="toast" :class="t.kind">{{ t.text }}</div>
+  </div>
+</template>
